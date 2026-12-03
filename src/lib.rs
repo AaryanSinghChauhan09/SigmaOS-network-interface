@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-network-interface: network interface component model.
 //!
 //! Real implementation: interfaces, events, validation, deterministic storage.

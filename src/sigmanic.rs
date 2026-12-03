@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 SigmaOS Contributors
 
 //! SigmaNIC - Network Interface Manager
 //!
-//! SigmaNIC provides network interface management functionality for SigmaOS, inspired by NetworkManager/ifconfig from Linux.
+//! SigmaNIC provides network interface management functionality for SigmaOS, SigmaOS-native component
 
 extern crate alloc;
 

@@ -1,164 +1,123 @@
-//! SigmaOS-network-interface — CLI over the persistent interface store.
+//! SigmaOS-network-interface — CLI over the real `ip(8)` backend.
 //!
 //! Commands:
-//!   interface add <id> <name> [kind] [detail]
-//!   interface list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_NETWORK_INTERFACE_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/network-interface.db`.
+//!   links                     list interfaces (ip -br link)
+//!   addrs                     list addresses (ip -br addr)
+//!   routes                    list routes (ip route)
+//!   up <iface>                ip link set <iface> up
+//!   down <iface>              ip link set <iface> down
+//!   add-addr <iface> <cidr>   ip addr add <cidr> dev <iface>
+//!   del-addr <iface> <cidr>   ip addr del <cidr> dev <iface>
+//!   mac <iface> <addr>        ip link set <iface> address <addr>
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use network_interface::{Event, Interface, NetworkInterface};
+use network_interface::ip;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
     eprintln!("sigmaos-network-interface: {msg}");
-    ExitCode::FAILURE
+    ExitCode::from(1)
 }
 
-fn usage() -> ! {
+fn usage() -> ExitCode {
     eprintln!(
-        "usage: sigmaos-network-interface [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 interface add <id> <name> [kind] [detail]\n\
-         \x20 interface list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+        "usage: sigmaos-network-interface <links|addrs|routes|up|down|add-addr|del-addr|mac> ..."
     );
-    std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_NETWORK_INTERFACE_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/network-interface.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/network-interface.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("network-interface.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    ExitCode::from(2)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+    let Some(cmd) = args.first() else {
+        return usage();
+    };
+    fn run<F: FnOnce() -> Result<(), String>>(f: F) -> ExitCode {
+        match f() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => fail(e),
+        }
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let need = |n: usize| -> Result<(), String> {
+        if args.len() < n + 1 {
+            Err(format!("missing arguments for {cmd}"))
+        } else {
+            Ok(())
+        }
     };
-    let mut store = match NetworkInterface::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "interface" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_interface(Interface {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    match cmd.as_str() {
+        "links" => match ip::list_links() {
+            Ok(links) => {
+                println!("{:<15} {:<10} {:<18} FLAGS", "NAME", "STATE", "MAC");
+                for l in links {
+                    println!(
+                        "{:<15} {:<10} {:<18} {}",
+                        l.name,
+                        l.state,
+                        l.mac.unwrap_or_else(|| "-".into()),
+                        l.flags.join(",")
+                    );
                 }
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for it in store.interfaces() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "addrs" => match ip::list_addrs() {
+            Ok(addrs) => {
+                for a in addrs {
+                    println!("{}: {}", a.iface, a.addrs.join(" "));
                 }
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "stats" => {
-            println!("interfaces: {}", store.interface_count());
-            println!("events: {}", store.event_count());
+        "routes" => match ip::list_routes() {
+            Ok(routes) => {
+                for r in routes {
+                    let mut line = r.dest.clone();
+                    if let Some(v) = &r.via {
+                        line.push_str(&format!(" via {v}"));
+                    }
+                    if let Some(d) = &r.dev {
+                        line.push_str(&format!(" dev {d}"));
+                    }
+                    if let Some(p) = &r.proto {
+                        line.push_str(&format!(" proto {p}"));
+                    }
+                    if let Some(m) = r.metric {
+                        line.push_str(&format!(" metric {m}"));
+                    }
+                    println!("{line}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => fail(e),
+        },
+        "up" | "down" => {
+            let up = cmd == "up";
+            if let Err(e) = need(1) {
+                return fail(e);
+            }
+            run(|| ip::link_set(&args[1], up).map_err(|e| e.to_string()))
+        }
+        "add-addr" | "del-addr" => {
+            if let Err(e) = need(2) {
+                return fail(e);
+            }
+            run(|| {
+                if cmd == "add-addr" {
+                    ip::addr_add(&args[1], &args[2])
+                } else {
+                    ip::addr_del(&args[1], &args[2])
+                }
+                .map_err(|e| e.to_string())
+            })
+        }
+        "mac" => {
+            if let Err(e) = need(2) {
+                return fail(e);
+            }
+            run(|| ip::link_set_mac(&args[1], &args[2]).map_err(|e| e.to_string()))
         }
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }

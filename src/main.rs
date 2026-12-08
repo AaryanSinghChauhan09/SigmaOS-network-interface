@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-network-interface — CLI over the real `ip(8)` backend.
 //!
 //! Commands:

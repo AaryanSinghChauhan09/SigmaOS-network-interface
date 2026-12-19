@@ -1,6 +1,6 @@
 ---
 name: sigmaos-network-interface-maintenance
-description: Maintain SigmaOS-network-interface (system): Network interface component for SigmaOS
+description: "Maintain SigmaOS-network-interface (system): Network interface component for SigmaOS"
 ---
 
 # SigmaOS-network-interface Maintenance & Parity Skill

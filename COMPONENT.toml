@@ -3,7 +3,7 @@ name = "SigmaOS-network-interface"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Network interface component for SigmaOS"
+description = "real `ip(8)`-backed interface management"
 upstream = []
 
 [contract]

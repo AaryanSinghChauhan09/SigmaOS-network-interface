@@ -1,6 +1,6 @@
 # SigmaOS-network-interface Component Wiki
 
-Network interface component for SigmaOS
+real `ip(8)`-backed interface management
 
 ## Component contract
 

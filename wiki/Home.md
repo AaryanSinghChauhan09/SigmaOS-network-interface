@@ -4,7 +4,7 @@ Network interface component for SigmaOS
 
 ## Overview
 
-`SigmaOS-network-interface` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-network-interface` — real `ip(8)`-backed interface management. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

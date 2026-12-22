@@ -3,7 +3,7 @@ name = "SigmaOS-network-interface"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS network-interface component"
+description = "real `ip(8)`-backed interface management"
 
 [lib]
 name = "network_interface"

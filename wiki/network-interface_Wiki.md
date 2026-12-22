@@ -4,7 +4,7 @@ real `ip(8)`-backed interface management
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-network-interface`
 - **Maturity:** Implemented
 - **Language:** rust
 

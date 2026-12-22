@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Network interface component for SigmaOS
+- **Description:** real `ip(8)`-backed interface management
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-network-interface` · Version `0.1.0` · Kind `net_core` · Category `Network`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** Yes

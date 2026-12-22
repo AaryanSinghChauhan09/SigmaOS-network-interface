@@ -1,6 +1,6 @@
 # SigmaOS-network-interface
 
-- **Description:** Network interface component for SigmaOS
+- **Description:** real `ip(8)`-backed interface management
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 4 source file(s), ~925 non-empty LOC
 - **Tests:** `tests/` present

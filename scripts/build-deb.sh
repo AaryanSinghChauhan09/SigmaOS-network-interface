@@ -89,7 +89,7 @@ Section: utils
 Priority: optional
 Depends: libc6
 Description: real `ip(8)`-backed interface management
- real `ip(8)`-backed interface management
+ SigmaOS component: real `ip(8)`-backed interface management
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
